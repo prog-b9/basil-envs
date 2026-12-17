@@ -14,7 +14,6 @@ beforeAll(() => {
   // Master key comes from the environment, exactly as in production.
   process.env.MASTER_ENCRYPTION_KEY = randomBytes(32).toString('base64');
   process.env.DATABASE_URL = 'postgres://test:test@localhost:5432/test';
-  process.env.JWT_SECRET = 'x'.repeat(48);
 });
 
 describe('encrypt / decrypt (AES-256-GCM)', () => {

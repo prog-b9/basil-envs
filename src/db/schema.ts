@@ -26,14 +26,6 @@ const SLUG_REGEX = '^[a-z0-9]+(-[a-z0-9]+)*$';
 /** Environment variable key format. */
 export const ENV_KEY_REGEX = '^[A-Z_][A-Z0-9_]*$';
 
-// ─── users ───────────────────────────────────────────────────────────────────
-export const users = pgTable('users', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  email: text('email').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
-  createdAt: createdAt(),
-});
-
 // ─── Better Auth (email OTP) ─────────────────────────────────────────────────
 // JS property names are the field names Better Auth expects; the SQL names are ours.
 // Ids are Better Auth's random strings, so they're `text`, not `uuid`.
@@ -218,7 +210,6 @@ export const envVariablesRelations = relations(envVariables, ({ one }) => ({
 }));
 
 // ─── inferred types ──────────────────────────────────────────────────────────
-export type User = typeof users.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 export type EnvironmentType = typeof environmentTypes.$inferSelect;

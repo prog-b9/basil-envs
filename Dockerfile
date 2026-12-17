@@ -1,6 +1,5 @@
 # syntax=docker/dockerfile:1
 
-# Debian slim (glibc) rather than Alpine: the argon2 native addon ships prebuilt glibc binaries.
 FROM node:24-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
@@ -30,8 +29,6 @@ COPY --from=build --chown=vault:vault /app/.next/static ./.next/static
 COPY --from=build --chown=vault:vault /app/public ./public
 COPY --from=build --chown=vault:vault /app/dist/cli ./cli
 COPY --from=build --chown=vault:vault /app/src/db/migrations ./migrations
-# argon2 loads its platform binary dynamically, which output tracing can miss.
-COPY --from=build --chown=vault:vault /app/node_modules/@node-rs ./node_modules/@node-rs
 COPY --chown=vault:vault docker/entrypoint.sh ./entrypoint.sh
 
 USER vault

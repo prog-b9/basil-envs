@@ -16,7 +16,7 @@ export default async function setup() {
   try {
     const db = drizzle({ client: sql });
     await migrate(db, { migrationsFolder: path.join(process.cwd(), 'src/db/migrations') });
-    await sql`truncate projects, users, auth_users, auth_verifications, audit_logs, environment_types restart identity cascade`;
+    await sql`truncate projects, auth_users, auth_verifications, audit_logs, environment_types restart identity cascade`;
     await db.insert(environmentTypes).values([...ENVIRONMENT_TYPES_SEED]);
   } finally {
     await sql.end();

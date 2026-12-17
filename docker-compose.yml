@@ -1,7 +1,7 @@
 # Env Vault — app + PostgreSQL.
 #   cp .env.docker.example .env   # then fill in the secrets
 #   docker compose up -d --build
-#   docker compose exec app node cli/create-admin.mjs --email you@example.com
+#   Sign in with an address from ADMIN_EMAILS; the code arrives by email (SNDR).
 name: env-vault
 
 services:
@@ -31,7 +31,11 @@ services:
     environment:
       DATABASE_URL: postgres://vault:${POSTGRES_PASSWORD}@db:5432/vault
       MASTER_ENCRYPTION_KEY: ${MASTER_ENCRYPTION_KEY:?Set MASTER_ENCRYPTION_KEY in .env}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:?Set ADMIN_EMAILS in .env}
+      SNDR_API_KEY: ${SNDR_API_KEY:?Set SNDR_API_KEY in .env}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       APP_TIME_ZONE: ${APP_TIME_ZONE:-UTC}
     # Bound to localhost: put a TLS-terminating reverse proxy (Caddy, Nginx, Traefik) in front.

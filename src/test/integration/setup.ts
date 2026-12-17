@@ -31,7 +31,7 @@ beforeEach(async () => {
   session.current = DEFAULT_SESSION;
   // Keep the seeded catalog; wipe everything else.
   await getDb().execute(
-    sql`truncate projects, users, auth_users, auth_verifications, audit_logs restart identity cascade`,
+    sql`truncate projects, auth_users, auth_verifications, audit_logs restart identity cascade`,
   );
 });
 

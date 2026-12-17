@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const validEnv = {
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   MASTER_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
-  JWT_SECRET: 'j'.repeat(40),
 };
 
 async function loadWith(env: Record<string, string | undefined>) {
@@ -31,11 +30,6 @@ describe('getServerEnv', () => {
       MASTER_ENCRYPTION_KEY: randomBytes(16).toString('base64'),
     });
     expect(() => getServerEnv()).toThrow(/MASTER_ENCRYPTION_KEY: must decode to exactly 32 bytes/);
-  });
-
-  it('rejects a short JWT secret', async () => {
-    const getServerEnv = await loadWith({ ...validEnv, JWT_SECRET: 'short' });
-    expect(() => getServerEnv()).toThrow(/JWT_SECRET/);
   });
 
   it('rejects a non-postgres DATABASE_URL', async () => {

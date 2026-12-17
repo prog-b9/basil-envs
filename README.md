@@ -11,7 +11,7 @@ A private, self-hosted vault that is the single source of truth for the environm
 
 **Project → Environments → Variables.** For example, the project "Seerah" has the tabs Local, Staging and Production, and each tab has its own encrypted key/value list.
 
-Arabic (RTL, default) and English · dark UI · single admin · values encrypted with AES-256-GCM.
+Arabic (RTL, default) and English · dark UI · email-code sign-in for an allowlist of admins · values encrypted with AES-256-GCM.
 
 ---
 
@@ -53,19 +53,20 @@ Arabic (RTL, default) and English · dark UI · single admin · values encrypted
 
 ## Security model
 
-| Concern                     | How it's handled                                                                                                                                                                                                       |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Encryption at rest          | Every value is encrypted with **AES-256-GCM** (`node:crypto`) using a unique 96-bit IV and a 128-bit auth tag.                                                                                                         |
-| Row binding                 | Each ciphertext is authenticated with `environmentId:KEY` as AAD, so a ciphertext copied into another row (or under another key name) fails to decrypt.                                                                |
-| Master key                  | `MASTER_ENCRYPTION_KEY` (32 bytes, base64) lives **only** in the server environment and is never stored in the database.                                                                                               |
-| Values reaching the browser | Pages receive keys only. A value is decrypted server-side only when you reveal, copy, load Raw mode or download. Each of these is audit-logged. Raw-mode diffs are computed on the server.                             |
-| Audit log                   | Records keys, project and environment names, IPs for sign-ins, and counts. **Never values.**                                                                                                                           |
-| Authentication              | One admin. Passwords are hashed with argon2id (m=19 MiB, t=2, p=1). The session is an HS256 JWT in an `httpOnly`, `Secure`, `SameSite=Strict`, `__Host-` cookie that lasts 12 hours with no sliding renewal.           |
-| Session invalidation        | The JWT carries a password fingerprint, so changing the password signs out every session. Every page and Server Action re-checks the session against the database. The proxy check is only a first, optimistic filter. |
-| Brute force                 | Sign-in is limited to 5 failures per email and 20 per IP within 15 minutes. Failures are stored in the audit log, so the limit survives restarts.                                                                      |
-| CSRF                        | `SameSite=Strict` cookies, plus Next.js Server Action origin checks.                                                                                                                                                   |
-| Concurrency                 | Saves lock the environment row and verify a version token. A stale tab gets a "reload" error instead of silently overwriting.                                                                                          |
-| Headers                     | CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `noindex`.                                                                                      |
+| Concern                     | How it's handled                                                                                                                                                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Encryption at rest          | Every value is encrypted with **AES-256-GCM** (`node:crypto`) using a unique 96-bit IV and a 128-bit auth tag.                                                                                                                                     |
+| Row binding                 | Each ciphertext is authenticated with `environmentId:KEY` as AAD, so a ciphertext copied into another row (or under another key name) fails to decrypt.                                                                                            |
+| Master key                  | `MASTER_ENCRYPTION_KEY` (32 bytes, base64) lives **only** in the server environment and is never stored in the database.                                                                                                                           |
+| Values reaching the browser | Pages receive keys only. A value is decrypted server-side only when you reveal, copy, load Raw mode or download. Each of these is audit-logged. Raw-mode diffs are computed on the server.                                                         |
+| Audit log                   | Records keys, project and environment names, sign-in emails and IPs, and counts. **Never values, never sign-in codes.**                                                                                                                            |
+| Authentication              | [Better Auth](https://better-auth.com) with email codes only: no passwords. Only addresses in `ADMIN_EMAILS` get a code (6 digits, valid 10 minutes, single use, 5 wrong attempts, stored hashed). Anyone else is told the email isn't authorized. |
+| Sessions                    | A random token in an `httpOnly`, `Secure`, `SameSite=Strict`, `__Host-` cookie, backed by a database row. It lasts 12 hours from sign-in and is never extended.                                                                                    |
+| Session invalidation        | Every page and Server Action reads the session row and re-checks `ADMIN_EMAILS`, so signing out, or removing an address from the list, ends access at once. The proxy only checks that the cookie exists.                                          |
+| Brute force                 | Code requests are limited to 3 per email and 20 per IP in any 10 minutes, checked before the allowlist. Requests are counted from the audit log, so the limit survives restarts and holds across instances.                                        |
+| CSRF                        | `SameSite=Strict` cookies, plus Next.js Server Action origin checks.                                                                                                                                                                               |
+| Concurrency                 | Saves lock the environment row and verify a version token. A stale tab gets a "reload" error instead of silently overwriting.                                                                                                                      |
+| Headers                     | CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `noindex`.                                                                                                                  |
 
 > **CSP note:** Next.js inline bootstrap scripts and the design system's injected theme need `'unsafe-inline'` for scripts and styles. A per-request nonce CSP is possible via `src/proxy.ts` if you need it.
 
@@ -82,8 +83,10 @@ Fill in `.env.local`:
 
 ```bash
 openssl rand -base64 32   # → MASTER_ENCRYPTION_KEY
-openssl rand -base64 48   # → JWT_SECRET
+openssl rand -base64 48   # → BETTER_AUTH_SECRET
 ```
+
+and set `ADMIN_EMAILS` to your address. Leave `SNDR_API_KEY` and `MAIL_FROM` empty locally: sign-in codes are then printed in the `npm run dev` console.
 
 Create a database (adjust the role and password to match your `DATABASE_URL`):
 
@@ -91,55 +94,58 @@ Create a database (adjust the role and password to match your `DATABASE_URL`):
 psql -d postgres -c "create role vault login password 'change-me';" -c "create database vault owner vault;"
 ```
 
-Then migrate, seed the catalog, create the admin, and run:
+Then migrate, seed the catalog, and run:
 
 ```bash
 npm run db:migrate
 npm run db:seed
-npm run create-admin -- --email you@example.com   # prompts for the password (≥ 12 chars)
 npm run dev
 ```
+
+Sign in with an address from `ADMIN_EMAILS` and the code from the console.
 
 Open <http://localhost:3000>. `/` redirects to `/ar/projects`, and English lives under `/en/...`.
 
 ## Environment variables
 
-| Variable                    | Required | Description                                                                                                           |
-| --------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`              | ✅       | `postgres://user:pass@host:5432/db`                                                                                   |
-| `MASTER_ENCRYPTION_KEY`     | ✅       | 32 random bytes, base64 (`openssl rand -base64 32`). **Back it up separately**; see [Backups](#backups-and-recovery). |
-| `JWT_SECRET`                | ✅       | At least 32 characters. Changing it signs everyone out, and nothing else depends on it.                               |
-| `NEXT_PUBLIC_APP_URL`       |          | Public URL of the app (default `http://localhost:3000`).                                                              |
-| `APP_TIME_ZONE`             |          | IANA zone for displaying dates, e.g. `Asia/Riyadh` (default `UTC`).                                                   |
-| `TEST_DATABASE_URL`         | tests    | Separate database for `npm run test:integration`. It is **truncated** on every run.                                   |
-| `AUDIT_RETENTION_DAYS`      |          | Default retention for `prune-audit` (365).                                                                            |
-| `OLD_MASTER_ENCRYPTION_KEY` | rotation | Only used by `rotate-key`.                                                                                            |
+| Variable                    | Required | Description                                                                                                              |
+| --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`              | ✅       | `postgres://user:pass@host:5432/db`. Direct connection; migrations always use it.                                        |
+| `DATABASE_URL_POOLED`       |          | Pooled `postgres://` URL for the running app (e.g. on Vercel). Falls back to `DATABASE_URL`. 3 connections per instance. |
+| `MASTER_ENCRYPTION_KEY`     | ✅       | 32 random bytes, base64 (`openssl rand -base64 32`). **Back it up separately**; see [Backups](#backups-and-recovery).    |
+| `BETTER_AUTH_SECRET`        | ✅       | At least 32 characters (`openssl rand -base64 48`). Changing it signs everyone out, and nothing else depends on it.      |
+| `ADMIN_EMAILS`              | ✅       | Comma-separated addresses allowed to sign in (case-insensitive).                                                         |
+| `SNDR_API_KEY`, `MAIL_FROM` | ✅ prod  | SNDR delivers sign-in codes. `MAIL_FROM` like `Env Vault <no-reply@example.com>`. Optional in development.               |
+| `BETTER_AUTH_URL`           |          | Public URL for sign-in. Defaults to `https://$VERCEL_URL`, then `NEXT_PUBLIC_APP_URL`.                                   |
+| `NEXT_PUBLIC_APP_URL`       |          | Public URL of the app (default `http://localhost:3000`).                                                                 |
+| `APP_TIME_ZONE`             |          | IANA zone for displaying dates, e.g. `Asia/Riyadh` (default `UTC`).                                                      |
+| `TEST_DATABASE_URL`         | tests    | Separate database for `npm run test:integration`. It is **truncated** on every run.                                      |
+| `AUDIT_RETENTION_DAYS`      |          | Default retention for `prune-audit` (365).                                                                               |
+| `OLD_MASTER_ENCRYPTION_KEY` | rotation | Only used by `rotate-key`.                                                                                               |
 
 The server validates its environment on first use and fails with a readable message (without echoing secrets) if anything is missing or malformed.
 
 ## Scripts
 
-| Command                                                     | What it does                                                                              |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `npm run dev` / `build` / `start`                           | Next.js (Turbopack)                                                                       |
-| `npm run lint` · `typecheck` · `format`                     | ESLint (strict, type-aware) · `tsc` · Prettier                                            |
-| `npm test`                                                  | Unit tests (no database needed)                                                           |
-| `npm run test:integration`                                  | Server Actions against a real database (`TEST_DATABASE_URL`)                              |
-| `npm run db:generate`                                       | Generate a SQL migration from `src/db/schema.ts`                                          |
-| `npm run db:migrate`                                        | Apply pending migrations                                                                  |
-| `npm run db:seed`                                           | Insert missing catalog types. Never overwrites your catalog edits.                        |
-| `npm run db:studio`                                         | Drizzle Studio                                                                            |
-| `npm run create-admin -- --email you@example.com [--reset]` | Create the single admin, or reset its password (`ADMIN_PASSWORD` for non-interactive use) |
-| `npm run rotate-key [-- --dry-run]`                         | Re-encrypt every value under a new master key ([details](#rotating-the-master-key))       |
-| `npm run prune-audit [-- --days 180]`                       | Delete old audit entries                                                                  |
-| `npm run build:cli`                                         | Bundle the CLI scripts into `dist/cli/*.mjs` (used by the Docker image)                   |
+| Command                                 | What it does                                                                        |
+| --------------------------------------- | ----------------------------------------------------------------------------------- |
+| `npm run dev` / `build` / `start`       | Next.js (Turbopack)                                                                 |
+| `npm run lint` · `typecheck` · `format` | ESLint (strict, type-aware) · `tsc` · Prettier                                      |
+| `npm test`                              | Unit tests (no database needed)                                                     |
+| `npm run test:integration`              | Server Actions against a real database (`TEST_DATABASE_URL`)                        |
+| `npm run db:generate`                   | Generate a SQL migration from `src/db/schema.ts`                                    |
+| `npm run db:migrate`                    | Apply pending migrations                                                            |
+| `npm run db:seed`                       | Insert missing catalog types. Never overwrites your catalog edits.                  |
+| `npm run db:studio`                     | Drizzle Studio                                                                      |
+| `npm run rotate-key [-- --dry-run]`     | Re-encrypt every value under a new master key ([details](#rotating-the-master-key)) |
+| `npm run prune-audit [-- --days 180]`   | Delete old audit entries                                                            |
+| `npm run build:cli`                     | Bundle the CLI scripts into `dist/cli/*.mjs` (used by the Docker image)             |
 
 ## Deploying with Docker Compose
 
 ```bash
-cp .env.docker.example .env       # fill in POSTGRES_PASSWORD, MASTER_ENCRYPTION_KEY, JWT_SECRET, …
+cp .env.docker.example .env       # fill in POSTGRES_PASSWORD, MASTER_ENCRYPTION_KEY, BETTER_AUTH_SECRET, ADMIN_EMAILS, SNDR_API_KEY, MAIL_FROM, …
 docker compose up -d --build
-docker compose exec app node cli/create-admin.mjs --email you@example.com
 ```
 
 - On every start, the app container applies pending migrations and seeds missing catalog types, then starts the server. Both steps are idempotent and non-destructive.
@@ -157,7 +163,7 @@ vault.example.com {
 }
 ```
 
-The reverse proxy must **overwrite** `X-Forwarded-For` (Caddy and most proxies do by default). The per-IP sign-in rate limit trusts that header. The per-email limit applies regardless.
+The reverse proxy must **overwrite** `X-Forwarded-For` (Caddy and most proxies do by default). The per-IP code-request limit trusts that header. The per-email limit applies regardless.
 
 If you put the app behind a proxy that rewrites the `Host` header, add your public origin to `experimental.serverActions.allowedOrigins` in `next.config.ts`.
 
@@ -170,7 +176,7 @@ Back up **two things, separately**:
 1. **The database.** It holds ciphertext, plus plaintext project names, environment names, variable _keys_ and the audit log.
 2. **`MASTER_ENCRYPTION_KEY`.** Keep it in a password manager or secrets store, _not_ next to the database dumps. Someone holding both can decrypt everything.
 
-`JWT_SECRET` doesn't need backing up. A new one only signs everybody out.
+`BETTER_AUTH_SECRET` doesn't need backing up. A new one only signs everybody out.
 
 ```bash
 # Backup (custom format, compressed)
@@ -210,7 +216,7 @@ Locally: `OLD_MASTER_ENCRYPTION_KEY=… MASTER_ENCRYPTION_KEY=… npm run rotate
 
 ## Audit log retention
 
-Audit entries are kept until pruned. Rate limiting only needs the last 15 minutes, so pruning is always safe.
+Audit entries are kept until pruned. Rate limiting only needs the last 10 minutes, so pruning is always safe.
 
 ```bash
 npm run prune-audit -- --days 180                               # local
@@ -238,14 +244,15 @@ src/
   actions/                          Server Actions (auth, projects, environments, variables, copy-from, catalog)
   db/                               schema.ts, migrations/, seed, queries/ (session-checked data access)
   lib/crypto/                       AES-256-GCM encrypt/decrypt (+ row-binding AAD)
-  lib/auth/                         JWT tokens, sessions, argon2, rate limiting, safe redirects
+  lib/auth/                         Better Auth (email OTP), allowlist, sessions, code-request limits, safe redirects
+  lib/mail/                         SNDR delivery and the sign-in code email
   lib/env-parser/                   .env parse & serialize
   lib/variables/                    change plans, encrypted store, commits, copy, export, key rotation
   lib/validations/                  Zod schemas (messages are translation keys)
   components/                       project/, environment/, variables/, catalog/, compare/, activity/
   i18n/, messages/{ar,en}.json      next-intl (typed messages)
   proxy.ts                          locale routing + optimistic auth (Next 16's replacement for middleware.ts)
-scripts/                            create-admin, rotate-key, prune-audit, build-cli
+scripts/                            rotate-key, prune-audit, build-cli
 docker/entrypoint.sh, Dockerfile, docker-compose.yml
 ```
 
@@ -256,5 +263,7 @@ docker/entrypoint.sh, Dockerfile, docker-compose.yml
 | Sign-in "works" but you land back on the login page | The app is served over plain HTTP on a non-localhost address, so the browser drops the `Secure` cookie. Use HTTPS (see above). |
 | "Couldn't decrypt" when revealing                   | `MASTER_ENCRYPTION_KEY` differs from the key the values were encrypted with (e.g. restored from a backup with another key).    |
 | "These variables were changed elsewhere"            | Another tab saved first. Reload to get the latest version.                                                                     |
-| "Too many failed attempts"                          | Wait 15 minutes, or reset the password with `create-admin --reset`.                                                            |
+| "Too many requests"                                 | 3 codes per email per 10 minutes. Wait for the time shown.                                                                     |
+| "This email is not authorized to sign in"           | The address isn't in `ADMIN_EMAILS`. Add it and redeploy (or restart).                                                         |
+| "Couldn't send the sign-in code"                    | `SNDR_API_KEY` or `MAIL_FROM` is missing or rejected. The server log has SNDR's error.                                         |
 | `Invalid server environment` on start               | A required variable is missing or malformed. The message names it.                                                             |

@@ -26,9 +26,6 @@ const serverEnvSchema = z.object({
     postgresUrl('DATABASE_URL_POOLED').optional(),
   ),
   MASTER_ENCRYPTION_KEY: base64Key32,
-  JWT_SECRET: z
-    .string({ required_error: 'JWT_SECRET is required' })
-    .min(32, 'must be at least 32 characters'),
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
   APP_TIME_ZONE: z
     .string()

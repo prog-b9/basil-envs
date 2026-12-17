@@ -35,9 +35,6 @@ export const EXPIRED_SESSION_COOKIE = {
   maxAge: 0,
 } as const;
 
-export const JWT_ISSUER = 'env-vault';
-export const JWT_AUDIENCE = 'env-vault:admin';
-
 /** Paths (without locale prefix) reachable without a session. */
 export const PUBLIC_PATHS = ['/login'] as const;
 
