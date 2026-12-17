@@ -9,7 +9,6 @@ import {
   PUBLIC_PATHS,
   SESSION_COOKIE,
 } from '@/lib/auth/constants';
-import { verifySessionToken } from '@/lib/auth/tokens';
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -23,10 +22,11 @@ const isPublic = (path: string) => PUBLIC_PATHS.some((p) => path === p || path.s
 
 /**
  * Single proxy (Next 16's replacement for middleware.ts) handling locale routing and
- * optimistic auth: verifies the JWT signature/expiry only — no DB. Pages and Server
- * Actions re-verify the session against the database (see lib/auth/session.ts).
+ * optimistic auth: it only checks that a session cookie is present — no DB. Every page and
+ * Server Action verifies the session row in the database (see lib/auth/session.ts); a stale
+ * cookie is cleared there via /api/auth/session-expired.
  */
-export async function proxy(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const { locale, path } = splitLocale(pathname);
 
@@ -36,18 +36,19 @@ export async function proxy(request: NextRequest) {
   // Server Action POSTs are authorized inside the action; redirecting them breaks the RPC.
   if (request.headers.has('next-action')) return intlMiddleware(request);
 
-  const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+  const cookie = request.cookies.get(SESSION_COOKIE)?.value;
+  const hasSession = Boolean(cookie);
 
-  if (!session && !isPublic(path)) {
+  if (!hasSession && !isPublic(path)) {
     const url = new URL(`/${locale}${LOGIN_PATH}`, request.url);
     if (path !== '/') url.searchParams.set('next', `${path}${search}`);
     const response = NextResponse.redirect(url);
-    // Drop an invalid/expired cookie so it isn't re-sent on every request.
+    // Drop an empty cookie so it isn't re-sent on every request.
     if (request.cookies.has(SESSION_COOKIE)) response.cookies.set(EXPIRED_SESSION_COOKIE);
     return response;
   }
 
-  if (session && isPublic(path)) {
+  if (hasSession && isPublic(path)) {
     return NextResponse.redirect(new URL(`/${locale}${HOME_PATH}`, request.url));
   }
 

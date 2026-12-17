@@ -2,8 +2,12 @@
 export type ActionErrorCode =
   | 'validation'
   | 'unauthorized'
-  | 'invalidCredentials'
   | 'rateLimited'
+  | 'emailNotAllowed'
+  | 'otpSendFailed'
+  | 'otpInvalid'
+  | 'otpExpired'
+  | 'otpTooManyAttempts'
   | 'notFound'
   | 'conflict'
   | 'forbidden'
@@ -13,7 +17,13 @@ export type ActionErrorCode =
 
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
-  | { ok: false; error: ActionErrorCode; fieldErrors?: Record<string, string> };
+  | {
+      ok: false;
+      error: ActionErrorCode;
+      fieldErrors?: Record<string, string>;
+      /** With `rateLimited`: seconds until another attempt is allowed. */
+      retryAfterSeconds?: number;
+    };
 
 export const ok = <T>(data: T): ActionResult<T> => ({ ok: true, data });
 

@@ -1,18 +1,29 @@
 import { z } from 'zod';
 
 import { routing } from '@/i18n/routing';
-import { PASSWORD_MAX_LENGTH } from '@/lib/auth/password-rules';
+import { OTP_LENGTH } from '@/lib/auth/constants';
 
 /** Messages are translation keys under `validation.*`. */
-export const loginSchema = z.object({
+export const emailStepSchema = z.object({
   email: z.string().trim().toLowerCase().min(1, 'required').email('emailInvalid').max(254),
-  password: z.string().min(1, 'required').max(PASSWORD_MAX_LENGTH, 'tooLong'),
 });
 
-export const loginActionSchema = loginSchema.extend({
+export const codeStepSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, 'required')
+    .regex(new RegExp(`^\\d{${OTP_LENGTH}}$`), 'otpInvalid'),
+});
+
+export const requestOtpActionSchema = emailStepSchema.extend({
+  locale: z.enum(routing.locales),
+});
+
+export const verifyOtpActionSchema = emailStepSchema.merge(codeStepSchema).extend({
   locale: z.enum(routing.locales),
   next: z.string().max(2048).optional(),
 });
 
-export type LoginInput = z.infer<typeof loginSchema>;
-export type LoginActionInput = z.infer<typeof loginActionSchema>;
+export type EmailStepInput = z.infer<typeof emailStepSchema>;
+export type CodeStepInput = z.infer<typeof codeStepSchema>;

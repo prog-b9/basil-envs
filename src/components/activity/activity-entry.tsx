@@ -130,11 +130,7 @@ export async function ActivityEntry({
               </span>
             )}
             {description.details.reason && (
-              <span className="ms-3">
-                {t(
-                  `reasons.${description.details.reason === 'unknown_email' ? 'unknown_email' : 'bad_password'}`,
-                )}
-              </span>
+              <span className="ms-3">{t(`reasons.${description.details.reason}`)}</span>
             )}
           </p>
         )}

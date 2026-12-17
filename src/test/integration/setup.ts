@@ -30,7 +30,9 @@ vi.mock('next/cache', () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 beforeEach(async () => {
   session.current = DEFAULT_SESSION;
   // Keep the seeded catalog; wipe everything else.
-  await getDb().execute(sql`truncate projects, users, audit_logs restart identity cascade`);
+  await getDb().execute(
+    sql`truncate projects, users, auth_users, auth_verifications, audit_logs restart identity cascade`,
+  );
 });
 
 afterAll(async () => {

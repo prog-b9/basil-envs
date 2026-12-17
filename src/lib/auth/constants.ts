@@ -5,6 +5,16 @@ export const SESSION_COOKIE =
 /** Absolute session lifetime (no sliding renewal). */
 export const SESSION_TTL_SECONDS = 60 * 60 * 12;
 
+/** Sign-in codes: 6 digits, valid 10 minutes, single use, 5 wrong guesses at most. */
+export const OTP_LENGTH = 6;
+export const OTP_EXPIRY_MINUTES = 10;
+export const OTP_MAX_ATTEMPTS = 5;
+
+/** Code requests: 3 per email (and 20 per IP) in any 10-minute window. */
+export const OTP_REQUEST_WINDOW_MINUTES = 10;
+export const OTP_REQUESTS_PER_EMAIL = 3;
+export const OTP_REQUESTS_PER_IP = 20;
+
 /** Attributes used both to set and to clear the session cookie. */
 export const SESSION_COOKIE_OPTIONS = {
   httpOnly: true,

@@ -81,6 +81,30 @@ describe('describeAuditEntry', () => {
     });
   });
 
+  it('describes code requests with their outcome, and code failures with their reason', () => {
+    expect(
+      describeAuditEntry(
+        'auth.otp_requested',
+        { email: 'x@y.z', ip: '1.2.3.4', outcome: 'unauthorized' },
+        ctx,
+      ),
+    ).toEqual({
+      messageKey: 'auth_otp_requested',
+      params: { email: 'x@y.z' },
+      details: { ip: '1.2.3.4', reason: 'unauthorized' },
+    });
+    expect(
+      describeAuditEntry('auth.login_failed', { email: 'x@y.z', reason: 'expired_code' }, ctx)
+        .details,
+    ).toEqual({ reason: 'expired_code' });
+  });
+
+  it('drops unknown reasons instead of showing them raw', () => {
+    expect(
+      describeAuditEntry('auth.login_failed', { email: 'x@y.z', reason: '<b>hi</b>' }, ctx).details,
+    ).toEqual({});
+  });
+
   it('describes catalog changes (deleted types keep their stored name)', () => {
     expect(describeAuditEntry('catalog.type_created', { type: 'production' }, ctx)).toEqual({
       messageKey: 'catalog_type_created',

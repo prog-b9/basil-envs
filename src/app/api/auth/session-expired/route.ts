@@ -4,8 +4,9 @@ import { routing } from '@/i18n/routing';
 import { EXPIRED_SESSION_COOKIE, LOGIN_PATH } from '@/lib/auth/constants';
 
 /**
- * Reached when a session JWT is still validly signed but no longer valid server-side
- * (user deleted or password changed). Server Components can't modify cookies, so this
+ * Reached when a session cookie is present but its session is no longer valid server-side
+ * (expired, signed out elsewhere, or the email left ADMIN_EMAILS). Server Components can't
+ * modify cookies, so this
  * handler clears the stale cookie — otherwise the proxy would bounce /login → /projects
  * → /login forever.
  */

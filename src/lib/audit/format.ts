@@ -21,8 +21,25 @@ export type AuditDescription = {
     renamed: { from: string; to: string }[];
     deleted: string[];
   };
-  details?: { ip?: string; reason?: string };
+  details?: { ip?: string; reason?: AuditReason };
 };
+
+/** Keys under `activity.reasons.*`; anything else is dropped rather than shown raw. */
+export const AUDIT_REASONS = [
+  // Password sign-in (entries from before the email-OTP switch).
+  'unknown_email',
+  'bad_password',
+  // Email-OTP sign-in.
+  'invalid_code',
+  'expired_code',
+  'too_many_attempts',
+  // Code requests.
+  'allowed',
+  'unauthorized',
+  'rate_limited',
+] as const;
+export type AuditReason = (typeof AUDIT_REASONS)[number];
+const reason = z.enum(AUDIT_REASONS).optional().catch(undefined);
 
 const strings = z.array(z.string()).catch([]);
 const changeSchema = z.object({
@@ -36,7 +53,7 @@ const num = z.number().catch(0);
 
 /** Lenient metadata readers: old/odd entries degrade to empty values, never throw. */
 const meta = {
-  login: z.object({ ip: str, email: str, reason: str }),
+  login: z.object({ ip: str, email: str, reason, outcome: reason }),
   project: z.object({
     name: z.union([z.string(), z.object({ from: z.string(), to: z.string() })]).optional(),
     slug: z.union([z.string(), z.object({ from: z.string(), to: z.string() })]).optional(),
@@ -80,6 +97,15 @@ export function describeAuditEntry(
         messageKey: 'auth_login_failed',
         params: { email: email || '—' },
         details: { ...(ip && { ip }), ...(reason && { reason }) },
+      };
+    }
+    case 'auth.otp_requested':
+    case 'auth.otp_send_failed': {
+      const { ip, email, outcome } = meta.login.parse(metadata);
+      return {
+        messageKey: action.replace('.', '_'),
+        params: { email: email || '—' },
+        details: { ...(ip && { ip }), ...(outcome && { reason: outcome }) },
       };
     }
     case 'project.created':

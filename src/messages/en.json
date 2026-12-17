@@ -95,14 +95,21 @@
   "auth": {
     "login": {
       "title": "Sign in",
-      "subtitle": "Enter the admin credentials to access the vault.",
+      "subtitle": "Enter your email and we'll send you a sign-in code.",
       "email": "Email",
       "emailPlaceholder": "admin@example.com",
-      "password": "Password",
-      "showPassword": "Show password",
-      "hidePassword": "Hide password",
-      "submit": "Sign in",
-      "submitting": "Signing in...",
+      "sendCode": "Send sign-in code",
+      "sendingCode": "Sending...",
+      "codeSentTo": "We sent a 6-digit code to",
+      "code": "Sign-in code",
+      "codeHint": "The code works once and expires in 10 minutes.",
+      "verify": "Sign in",
+      "verifying": "Verifying...",
+      "changeEmail": "Change email",
+      "resend": "Send a new code",
+      "resendIn": "New code in {seconds}s",
+      "codeResent": "We sent a new code.",
+      "rateLimitedRetry": "Too many requests for this email. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       "failedTitle": "Couldn't sign in",
       "secureNote": "Values are encrypted with AES-256-GCM and only decrypted on demand."
     },
@@ -111,19 +118,32 @@
       "signedInAs": "Signed in as",
       "logout": "Sign out",
       "loggingOut": "Signing out..."
+    },
+    "otpEmail": {
+      "subject": "Your {site} sign-in code",
+      "preheader": "Your code is valid for {minutes, plural, one {# minute} other {# minutes}}",
+      "heading": "Sign-in code",
+      "intro": "Use this code to finish signing in to {site}.",
+      "codeLabel": "Sign-in code",
+      "validity": "This code works once and expires in {minutes, plural, one {# minute} other {# minutes}}.",
+      "ignore": "If you didn't request this code, ignore this email — nothing will change."
     }
   },
   "errors": {
     "validation": "Please fix the highlighted fields.",
     "unauthorized": "Your session has expired. Please sign in again.",
-    "invalidCredentials": "Incorrect email or password.",
-    "rateLimited": "Too many failed attempts. Please try again in 15 minutes.",
+    "rateLimited": "Too many requests. Please try again in 10 minutes.",
     "notFound": "Item not found.",
     "conflict": "An item with the same name already exists.",
     "forbidden": "This action isn't allowed.",
     "unknown": "An unexpected error occurred. Please try again.",
     "stale": "These variables were changed elsewhere. Reload to get the latest version.",
-    "decryptionFailed": "Couldn't decrypt. The master encryption key (MASTER_ENCRYPTION_KEY) may have changed."
+    "decryptionFailed": "Couldn't decrypt. The master encryption key (MASTER_ENCRYPTION_KEY) may have changed.",
+    "emailNotAllowed": "This email is not authorized to sign in",
+    "otpSendFailed": "Couldn't send the sign-in code. Please try again shortly.",
+    "otpInvalid": "Incorrect code.",
+    "otpExpired": "This code has expired. Request a new one.",
+    "otpTooManyAttempts": "Too many wrong attempts for this code. Request a new one."
   },
   "validation": {
     "required": "This field is required.",
@@ -139,7 +159,8 @@
     "staleRows": "Some variables changed elsewhere. Reload the page.",
     "tooManyVariables": "An environment can hold at most 500 variables.",
     "rawHasErrors": "Fix the errors in the file first.",
-    "typeInUse": "This type is used by projects. Remove it from those projects first."
+    "typeInUse": "This type is used by projects. Remove it from those projects first.",
+    "otpInvalid": "Enter the 6-digit code."
   },
   "environments": {
     "tabsLabel": "Project environments",
@@ -322,7 +343,13 @@
     "ip": "IP",
     "reasons": {
       "unknown_email": "unknown email",
-      "bad_password": "wrong password"
+      "bad_password": "wrong password",
+      "invalid_code": "wrong code",
+      "expired_code": "expired code",
+      "too_many_attempts": "too many attempts",
+      "allowed": "sent",
+      "unauthorized": "email not authorized",
+      "rate_limited": "request limit reached"
     },
     "messages": {
       "auth_login": "Signed in",
@@ -350,7 +377,9 @@
       "catalog_type_deleted": "Removed <b>{environment}</b> from the environment catalog",
       "catalog_reordered": "Reordered the environment catalog",
       "admin_key_rotated": "Master encryption key rotated — {count} values re-encrypted",
-      "admin_audit_pruned": "Activity log pruned: {count} entries older than {days} days deleted"
+      "admin_audit_pruned": "Activity log pruned: {count} entries older than {days} days deleted",
+      "auth_otp_requested": "Sign-in code requested for <code>{email}</code>",
+      "auth_otp_send_failed": "Couldn't send a sign-in code to <code>{email}</code>"
     }
   },
   "settings": {
