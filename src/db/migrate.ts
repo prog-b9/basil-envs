@@ -1,21 +1,33 @@
 import path from 'node:path';
 
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import postgres from 'postgres';
 
-import { closeDb, getDb } from './index';
+import { getServerEnv } from '@/lib/env';
 
-/** Applies pending SQL migrations. Used locally and on container start. */
+/**
+ * Applies pending SQL migrations. Used locally, on container start and in the Vercel build.
+ * Always over DATABASE_URL (direct), never the pooled URL: DDL and the migration lock need
+ * a real session.
+ */
 async function run() {
-  await migrate(getDb(), {
-    // MIGRATIONS_DIR is set in the Docker image (SQL files ship next to the server).
-    migrationsFolder: process.env.MIGRATIONS_DIR ?? path.join(process.cwd(), 'src/db/migrations'),
+  const sql = postgres(getServerEnv().DATABASE_URL, {
+    max: 1,
+    onnotice: () => undefined, // e.g. "schema already exists" from idempotent migrations
   });
-  console.info('✓ Migrations applied');
+  try {
+    await migrate(drizzle({ client: sql }), {
+      // MIGRATIONS_DIR is set in the Docker image (SQL files ship next to the server).
+      migrationsFolder: process.env.MIGRATIONS_DIR ?? path.join(process.cwd(), 'src/db/migrations'),
+    });
+    console.info('✓ Migrations applied');
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
 }
 
-run()
-  .catch((error: unknown) => {
-    console.error('✗ Migration failed:', error instanceof Error ? error.message : error);
-    process.exitCode = 1;
-  })
-  .finally(() => closeDb());
+run().catch((error: unknown) => {
+  console.error('✗ Migration failed:', error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

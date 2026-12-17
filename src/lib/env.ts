@@ -11,12 +11,20 @@ const base64Key32 = z
     'must decode to exactly 32 bytes (generate with: openssl rand -base64 32)',
   );
 
+const postgresUrl = (name: string) =>
+  z
+    .string({ required_error: `${name} is required` })
+    .url()
+    .refine((url) => /^postgres(ql)?:\/\//.test(url), 'must be a postgres:// URL');
+
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DATABASE_URL: z
-    .string({ required_error: 'DATABASE_URL is required' })
-    .url()
-    .refine((url) => /^postgres(ql)?:\/\//.test(url), 'must be a postgres:// URL'),
+  DATABASE_URL: postgresUrl('DATABASE_URL'),
+  /** Optional pooled connection for the running app; migrations always use DATABASE_URL. */
+  DATABASE_URL_POOLED: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    postgresUrl('DATABASE_URL_POOLED').optional(),
+  ),
   MASTER_ENCRYPTION_KEY: base64Key32,
   JWT_SECRET: z
     .string({ required_error: 'JWT_SECRET is required' })
