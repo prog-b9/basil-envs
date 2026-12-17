@@ -1,7 +1,8 @@
+import { describeDbError } from './describe-error';
 import { environmentTypes } from './schema';
 import { ENVIRONMENT_TYPES_SEED } from './seed-data';
 
-import { closeDb, getDb } from './index';
+import { closeDb, getDb, preferDirectConnection } from './index';
 
 /**
  * Idempotent and non-destructive: inserts catalog types that don't exist yet (by slug)
@@ -9,6 +10,7 @@ import { closeDb, getDb } from './index';
  * (names, colors, order, flags) survive re-seeding and container restarts.
  */
 async function seed() {
+  preferDirectConnection();
   const rows = await getDb()
     .insert(environmentTypes)
     .values([...ENVIRONMENT_TYPES_SEED])
@@ -24,7 +26,7 @@ async function seed() {
 
 seed()
   .catch((error: unknown) => {
-    console.error('✗ Seed failed:', error instanceof Error ? error.message : error);
+    console.error('✗ Seed failed:', describeDbError(error));
     process.exitCode = 1;
   })
   .finally(() => closeDb());

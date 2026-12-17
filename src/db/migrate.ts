@@ -6,6 +6,8 @@ import postgres from 'postgres';
 
 import { getServerEnv } from '@/lib/env';
 
+import { describeDbError } from './describe-error';
+
 /**
  * Applies pending SQL migrations. Used locally, on container start and in the Vercel build.
  * Always over DATABASE_URL (direct), never the pooled URL: DDL and the migration lock need
@@ -28,6 +30,6 @@ async function run() {
 }
 
 run().catch((error: unknown) => {
-  console.error('✗ Migration failed:', error instanceof Error ? error.message : error);
+  console.error('✗ Migration failed:', describeDbError(error));
   process.exitCode = 1;
 });

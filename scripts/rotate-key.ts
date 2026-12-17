@@ -9,12 +9,14 @@
  */
 import { parseArgs } from 'node:util';
 
-import { closeDb, getDb } from '@/db';
+import { closeDb, getDb, preferDirectConnection } from '@/db';
+import { describeDbError } from '@/db/describe-error';
 import { auditLogs } from '@/db/schema';
 import { getMasterKey } from '@/lib/crypto/key';
 import { rotateMasterKey } from '@/lib/variables/rotate';
 
 async function main() {
+  preferDirectConnection();
   const { values } = parseArgs({ options: { 'dry-run': { type: 'boolean', default: false } } });
   const dryRun = values['dry-run'];
 
@@ -36,7 +38,7 @@ async function main() {
 
 main()
   .catch((error: unknown) => {
-    console.error(`✗ ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`✗ ${describeDbError(error)}`);
     process.exitCode = 1;
   })
   .finally(() => closeDb());

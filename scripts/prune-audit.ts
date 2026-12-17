@@ -9,10 +9,12 @@ import { parseArgs } from 'node:util';
 
 import { lt } from 'drizzle-orm';
 
-import { closeDb, getDb } from '@/db';
+import { closeDb, getDb, preferDirectConnection } from '@/db';
+import { describeDbError } from '@/db/describe-error';
 import { auditLogs } from '@/db/schema';
 
 async function main() {
+  preferDirectConnection();
   const { values } = parseArgs({ options: { days: { type: 'string' } } });
   const days = Number(values.days ?? process.env.AUDIT_RETENTION_DAYS ?? 365);
   if (!Number.isInteger(days) || days < 1) throw new Error('--days must be a positive integer');
@@ -35,7 +37,7 @@ async function main() {
 
 main()
   .catch((error: unknown) => {
-    console.error(`✗ ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`✗ ${describeDbError(error)}`);
     process.exitCode = 1;
   })
   .finally(() => closeDb());
